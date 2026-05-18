@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>은행 퀴즈</title>
+<style>
+:root {
+    --navy: #1B3A6B;
+    --blue: #2563EB;
+    --blue-pale: #EFF6FF;
+    --correct: #10B981;
+    --wrong: #EF4444;
+    --bg: #F0F4FA;
+    --white: #FFFFFF;
+    --gray-100: #F3F4F6;
+    --gray-300: #D1D5DB;
+    --gray-500: #6B7280;
+    --text: #1A2040;
+    --radius: 18px;
+    --shadow: 0 4px 20px rgba(0,0,0,0.09);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: 'Segoe UI', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+}
+#app { height: 100vh; display: flex; flex-direction: column; }
+
+.header {
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    background: var(--navy);
+    color: #fff;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+}
+.header-title { font-size: 18px; font-weight: 800; }
+.header-score { font-size: 15px; font-weight: 700; opacity: 0.9; }
+
+.progress-bar { height: 6px; background: var(--gray-300); flex-shrink: 0; }
+.progress-fill { height: 100%; background: var(--blue); transition: width 0.4s ease; }
+
+.main { flex: 1; overflow-y: auto; padding: 20px 16px; display: flex; flex-direction: column; gap: 16px; }
+
+.q-card {
+    background: var(--white);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+}
+.q-meta { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.q-num { font-size: 13px; color: var(--gray-500); font-weight: 600; }
+.q-badge {
+    font-size: 12px; font-weight: 700; padding: 3px 10px;
+    border-radius: 20px; display: flex; align-items: center; gap: 4px;
+}
+.q-badge.ox { background: #DBEAFE; color: var(--blue); }
+.q-badge.mc { background: #FEF3C7; color: #B45309; }
+.q-text { font-size: 17px; font-weight: 700; line-height: 1.55; }
+
+.choices { display: flex; flex-direction: column; gap: 10px; }
+
+.ox-row { display: flex; gap: 12px; }
+.ox-btn {
+    flex: 1; padding: 28px 0; border: 3px solid var(--gray-300);
+    border-radius: var(--radius); background: var(--gray-100);
+    font-size: 40px; font-weight: 900; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform 0.1s, border-color 0.2s, background 0.2s;
+}
+.ox-btn:active { transform: scale(0.94); }
+.ox-btn.o { background: #DBEAFE; color: var(--blue); }
+.ox-btn.x { background: #FEE2E2; color: #DC2626; }
+.ox-btn.selected-correct { border-color: var(--correct); background: #D1FAE5; }
+.ox-btn.selected-wrong   { border-color: var(--wrong);   background: #FEE2E2; }
+
+.mc-btn {
+    width: 100%; padding: 14px 16px; border: 2px solid var(--gray-300);
+    border-radius: 14px; background: var(--white);
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; gap: 12px;
+    transition: transform 0.1s, border-color 0.2s, background 0.2s;
+    text-align: left;
+}
+.mc-btn:active { transform: scale(0.97); }
+.mc-btn .num {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--gray-300); color: var(--text);
+    font-size: 13px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.mc-btn.selected-correct { border-color: var(--correct); background: #D1FAE5; }
+.mc-btn.selected-correct .num { background: var(--correct); color: #fff; }
+.mc-btn.selected-wrong   { border-color: var(--wrong);   background: #FEE2E2; }
+.mc-btn.selected-wrong .num { background: var(--wrong); color: #fff; }
+.mc-btn.show-correct { border-color: var(--correct); background: #D1FAE5; }
+.mc-btn.show-correct .num { background: var(--correct); color: #fff; }
+
+.feedback-box {
+    display: none; border-radius: 14px; padding: 14px 16px;
+    font-size: 14px; font-weight: 600; line-height: 1.5;
+}
+.feedback-box.correct { background: #D1FAE5; color: #065F46; display: block; }
+.feedback-box.wrong   { background: #FEE2E2; color: #991B1B; display: block; }
+
+.btn-next {
+    display: none; width: 100%; padding: 16px;
+    background: var(--blue); color: #fff; border: none;
+    border-radius: var(--radius); font-size: 16px; font-weight: 700;
+    cursor: pointer; transition: background 0.2s, transform 0.1s;
+}
+.btn-next.show { display: block; animation: fadeUp 0.2s ease; }
+.btn-next:active { transform: scale(0.97); }
+.btn-next:disabled { background: var(--gray-300); color: var(--gray-500); pointer-events: none; }
+
+@keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* 결과 화면 */
+.result-screen {
+    display: none; flex: 1; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 32px 20px; text-align: center; gap: 16px;
+    background: linear-gradient(160deg, var(--navy) 0%, #1E40AF 100%);
+    color: #fff;
+}
+.result-screen.show { display: flex; }
+.result-emoji { font-size: 64px; }
+.result-title { font-size: 26px; font-weight: 900; }
+.result-score { font-size: 48px; font-weight: 900; color: #FCD34D; }
+.result-msg { font-size: 16px; opacity: 0.85; line-height: 1.6; }
+.btn-retry {
+    margin-top: 8px; padding: 16px 40px;
+    background: #fff; color: var(--navy);
+    border: none; border-radius: var(--radius);
+    font-size: 16px; font-weight: 800; cursor: pointer;
+    transition: transform 0.1s;
+}
+.btn-retry:active { transform: scale(0.95); }
+</style>
+</head>
+<body>
+<div id="app">
+    <div class="header" id="header">
+        <span class="header-title">🏦 은행 퀴즈</span>
+        <span class="header-score" id="score-display">0 / 10</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress" style="width:0%"></div></div>
+
+    <div class="main" id="main">
+        <div class="q-card" id="q-card">
+            <div class="q-meta">
+                <span class="q-num" id="q-num">1 / 10</span>
+                <span class="q-badge ox" id="q-badge">⭕ OX 퀴즈</span>
+            </div>
+            <div class="q-text" id="q-text"></div>
+        </div>
+        <div class="choices" id="choices"></div>
+        <div class="feedback-box" id="feedback"></div>
+        <button class="btn-next" id="btn-next" onclick="nextQuestion()">다음 문제 →</button>
+    </div>
+
+    <div class="result-screen" id="result">
+        <div class="result-emoji" id="result-emoji">🎉</div>
+        <div class="result-title" id="result-title">퀴즈 완료!</div>
+        <div class="result-score" id="result-score">0 / 10</div>
+        <div class="result-msg" id="result-msg"></div>
+        <button class="btn-retry" onclick="startQuiz()">🔄 다시 도전하기</button>
+    </div>
+</div>
+
+<script>
+const questions = [
+    { type:'OX', text:'은행에서 계좌를 개설할 때\n신분증이 반드시 필요하다.', answer:'O', exp:'계좌 개설 시 신분증은 필수예요!' },
+    { type:'OX', text:'계좌 비밀번호는\n생년월일로 설정하는 것이 안전하다.', answer:'X', exp:'생년월일은 쉽게 유추 가능해 위험해요!' },
+    { type:'OX', text:'ATM 사용 시 카드를 먼저 넣고\n비밀번호를 입력해야 한다.', answer:'O', exp:'카드 삽입 → 비밀번호 입력 순서가 맞아요!' },
+    { type:'OX', text:'계좌를 처음 만들 때\n반드시 돈을 입금해야 한다.', answer:'X', exp:'처음 계좌 개설 시 입금은 선택사항이에요!' },
+    { type:'MC', text:'계좌 개설 시 창구에 제출해야 하는 것은?',
+      choices:['신분증','졸업증명서','재직증명서','건강보험카드'], answer:0, exp:'계좌 개설 시 신분증이 필요해요!' },
+    { type:'MC', text:'ATM 사용 시 가장 먼저 해야 하는 것은?',
+      choices:['비밀번호 입력','카드 또는 통장 삽입','금액 입력','업무 선택'], answer:1, exp:'ATM은 카드/통장 삽입이 가장 먼저예요!' },
+    { type:'MC', text:'계좌 개설 후 즉시 받을 수 없는 것은?',
+      choices:['통장','체크카드','신용카드','인터넷뱅킹 등록'], answer:2, exp:'신용카드는 별도 심사 후 발급돼요!' },
+    { type:'MC', text:'ATM 현금 입금의 올바른 순서는?',
+      choices:['카드→비밀번호→입금선택→현금투입','현금투입→카드→비밀번호→확인','비밀번호→카드→현금투입→확인','카드→입금선택→현금투입→비밀번호'], answer:0, exp:'카드→비밀번호→입금선택→현금투입 순서예요!' },
+    { type:'MC', text:'비밀번호를 잊어버렸을 때 해야 하는 것은?',
+      choices:['ATM에서 직접 재설정','아무 은행 앱에서 변경','은행 창구 방문 후 재설정','새 계좌 개설'], answer:2, exp:'비밀번호를 잊으면 반드시 창구를 방문해야 해요!' },
+    { type:'MC', text:'ATM에서 할 수 없는 것은?',
+      choices:['현금 입금','현금 출금','신규 계좌 개설','잔액 조회'], answer:2, exp:'신규 계좌 개설은 ATM에서 불가능해요!' },
+    { type:'MC', text:'🚨 돌발상황!\nATM 사용 중 카드가\n기계에서 나오지 않아요.\n어떻게 해야 할까요?',
+      choices:['ATM을 계속 두드린다','그냥 자리를 떠난다','은행 직원에게 바로 도움을 요청한다','다른 ATM에서 다시 카드를 만든다'], answer:2, exp:'카드가 나오지 않으면 즉시 은행 직원에게 도움을 요청해야 해요!' },
+    { type:'MC', text:'🚨 돌발상황!\n창구 직원이\n비밀번호를 알려달라고 해요.\n어떻게 해야 할까요?',
+      choices:['바로 비밀번호를 알려준다','비밀번호를 종이에 써서 건넨다','거절하고 다른 방법을 요청한다','비밀번호를 크게 말한다'], answer:2, exp:'은행 직원도 비밀번호를 요구할 수 없어요! 절대 알려주면 안 돼요.' },
+];
+
+const total = questions.length;
+let currentQ = 0;
+let score = 0;
+
+function startQuiz() {
+    currentQ = 0; score = 0;
+    document.getElementById('result').classList.remove('show');
+    document.getElementById('main').style.display = 'flex';
+    document.getElementById('header').style.display = 'flex';
+    document.querySelector('.progress-bar').style.display = 'block';
+    renderQuestion();
+}
+
+function renderQuestion() {
+    const q = questions[currentQ];
+    document.getElementById('q-num').textContent = (currentQ + 1) + ' / ' + total;
+    document.getElementById('q-text').textContent = q.text;
+    document.getElementById('progress').style.width = (currentQ / total * 100) + '%';
+    document.getElementById('score-display').textContent = score + ' / ' + total;
+    document.getElementById('feedback').className = 'feedback-box';
+    document.getElementById('feedback').textContent = '';
+
+    const badge = document.getElementById('q-badge');
+    if (q.type === 'OX') {
+        badge.className = 'q-badge ox'; badge.textContent = '⭕ OX 퀴즈';
+    } else {
+        badge.className = 'q-badge mc'; badge.textContent = '📝 객관식';
+    }
+
+    const btnNext = document.getElementById('btn-next');
+    btnNext.className = 'btn-next';
+    btnNext.textContent = currentQ < total - 1 ? '다음 문제 →' : '결과 보기 🏁';
+
+    const choices = document.getElementById('choices');
+    choices.innerHTML = '';
+
+    if (q.type === 'OX') {
+        const row = document.createElement('div');
+        row.className = 'ox-row';
+        ['O','X'].forEach(v => {
+            const btn = document.createElement('button');
+            btn.className = 'ox-btn ' + v.toLowerCase();
+            btn.textContent = v;
+            btn.id = 'btn-' + v;
+            btn.onclick = () => answerOX(v);
+            row.appendChild(btn);
+        });
+        choices.appendChild(row);
+        const btnO = document.getElementById('btn-O');
+        const btnX = document.getElementById('btn-X');
+        btnO.onclick = () => answerOX('O');
+        btnX.onclick = () => answerOX('X');
+    } else {
+        q.choices.forEach((c, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'mc-btn';
+            btn.id = 'mc-' + i;
+            btn.onclick = () => answerMC(i);
+            btn.innerHTML = '<span class="num">' + (i+1) + '</span>' + c;
+            choices.appendChild(btn);
+        });
+    }
+}
+
+function answerOX(ans) {
+    const q = questions[currentQ];
+    const correct = ans === q.answer;
+    if (correct) score++;
+
+    const btnO = document.getElementById('btn-O');
+    const btnX = document.getElementById('btn-X');
+    btnO.onclick = null; btnX.onclick = null;
+
+    if (ans === 'O') btnO.classList.add(correct ? 'selected-correct' : 'selected-wrong');
+    else btnX.classList.add(correct ? 'selected-correct' : 'selected-wrong');
+    if (!correct) {
+        const other = q.answer === 'O' ? btnO : btnX;
+        other.classList.add('selected-correct');
+    }
+
+    showFeedback(correct, q.exp);
+    document.getElementById('btn-next').classList.add('show');
+    document.getElementById('score-display').textContent = score + ' / ' + total;
+}
+
+function answerMC(idx) {
+    const q = questions[currentQ];
+    const correct = idx === q.answer;
+    if (correct) score++;
+
+    for (let i = 0; i < q.choices.length; i++) {
+        const btn = document.getElementById('mc-' + i);
+        if (btn) btn.onclick = null;
+    }
+    document.getElementById('mc-' + idx).classList.add(correct ? 'selected-correct' : 'selected-wrong');
+    if (!correct) {
+        const cb = document.getElementById('mc-' + q.answer);
+        if (cb) cb.classList.add('show-correct');
+    }
+
+    showFeedback(correct, q.exp);
+    document.getElementById('btn-next').classList.add('show');
+    document.getElementById('score-display').textContent = score + ' / ' + total;
+}
+
+function showFeedback(correct, exp) {
+    const fb = document.getElementById('feedback');
+    fb.className = 'feedback-box ' + (correct ? 'correct' : 'wrong');
+    fb.textContent = (correct ? '✅ 정답! ' : '❌ 틀렸어요! ') + exp;
+}
+
+function nextQuestion() {
+    currentQ++;
+    if (currentQ >= total) { showResult(); return; }
+    renderQuestion();
+}
+
+function showResult() {
+    document.getElementById('main').style.display = 'none';
+    document.getElementById('header').style.display = 'none';
+    document.querySelector('.progress-bar').style.display = 'none';
+
+    const result = document.getElementById('result');
+    result.classList.add('show');
+
+    const pct = score / total;
+    let emoji, title, msg;
+    if (pct === 1)     { emoji='🏆'; title='만점! 은행 업무 마스터!'; msg='모든 문제를 맞혔어요!\n은행 업무를 완벽하게 이해했어요.'; }
+    else if (pct>=0.8) { emoji='🎉'; title='훌륭해요!'; msg='거의 다 맞혔어요!\n조금만 더 연습하면 완벽해요.'; }
+    else if (pct>=0.6) { emoji='👍'; title='잘했어요!'; msg='절반 이상 맞혔어요!\n틀린 문제를 다시 확인해봐요.'; }
+    else               { emoji='💪'; title='다시 도전해봐요!'; msg='은행 업무를 조금 더 공부해봐요.\n다시 도전하면 잘 할 수 있어요!'; }
+
+    document.getElementById('result-emoji').textContent = emoji;
+    document.getElementById('result-title').textContent = title;
+    document.getElementById('result-score').textContent = score + ' / ' + total;
+    document.getElementById('result-msg').textContent = msg;
+}
+
+startQuiz();
+</script>
+</body>
+</html>
